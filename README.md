@@ -42,16 +42,9 @@ Every change to a queue makes PostgreSQL send a notification with the queue's nu
 
 Each person is sent only what they may see. Students get their own place and the number waiting, never anyone else's name or question.
 
-## Put it online
+## Limits for a public server
 
-[`render.yaml`](render.yaml) sets it up on Render's free plan with a free Neon database:
-
-1. Create a Neon project in AWS US East (N. Virginia) and copy its connection string.
-2. Open [Render's setup page for this repo](https://render.com/deploy?repo=https://github.com/Aye-Shun/office-hours-queue) and paste the string as `DATABASE_URL`.
-
-The free plan sleeps after 15 minutes without visitors and takes about a minute to wake up.
-
-A public server needs some limits. By default one address can start 20 queues an hour and make 600 requests a minute, which leaves room for a class sharing one campus address. Behind a proxy, set `ADDRESS_HEADER` to a header the proxy always overwrites. Otherwise every visitor counts as one address. `DELETE_AFTER_HOURS` deletes queues nobody has used for that long.
+By default one address can start 20 queues an hour and make 600 requests a minute, which leaves room for a class sharing one campus address. Behind a proxy, set `ADDRESS_HEADER` to a header the proxy always overwrites. Otherwise every visitor counts as one address. `DELETE_AFTER_HOURS` deletes queues nobody has used for that long.
 
 ## Where things are
 
