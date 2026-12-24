@@ -1,0 +1,41 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: pip install -r requirements-dev.txt
+      # The runner comes with Chrome, which the browser tests use.
+      - run: python -m pytest -v -rs
+      - run: python tools/compare_next.py
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 120
+      - run: |
+          curl -fsS localhost:8000/ | grep -q 'id="root"'
+          curl -fsS localhost:8000/api/queues -H 'Content-Type: application/json' -d '{"name":"CS 111"}' | grep staff_key
+      - if: failure()
+        run: docker compose logs

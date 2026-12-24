@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/')"]
+      interval: 5s
+      retries: 10
+  db:
+    # Only the app can reach it: no port is opened, so the password doesn't guard anything.
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 3s
+      retries: 20
+volumes:
+  data:
