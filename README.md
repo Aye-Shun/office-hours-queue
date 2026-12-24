@@ -20,7 +20,7 @@ Then open <http://localhost:8000> and start a queue. To see both sides, open the
 
 Two helpers press Next at the same moment. They must not get the same student.
 
-The obvious code reads the first person in line and then marks them as called. Both helpers can read before either one writes. I tried that and two versions with row locks, with 20 helpers pressing the button at once on a line of 20, 50 times over:
+The obvious code reads the first person in line and then marks them as called. Both helpers can read before either one writes. This compares it with two versions that lock rows. 20 helpers press the button at once on a line of 20, 50 times over:
 
 | How the next student is read | Student was already taken | Slowest wait behind a request that hangs for 1 s |
 |---|---|---|
