@@ -4,6 +4,7 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -19,35 +20,39 @@ def free_port():
         return s.getsockname()[1]
 
 
+@contextmanager
+def serve(**settings):
+    """Runs the real server with these environment variables."""
+    if not DATABASE_URL:
+        pytest.exit("Set DATABASE_URL to a PostgreSQL database the tests can use.", 2)
+    port = free_port()
+    process = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "server.main:app", "--port", str(port), "--log-level", "warning"],
+        cwd=ROOT,
+        env=os.environ | {name: str(value) for name, value in settings.items()},
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(150):
+            try:
+                httpx.get(f"{base}/api/about")
+                break
+            except httpx.TransportError:
+                time.sleep(0.1)
+        else:
+            pytest.exit("The server didn't start.", 2)
+        yield base
+    finally:
+        process.terminate()
+        process.wait(10)
+
+
 @pytest.fixture(scope="session")
 def servers():
     """Two server processes on one database, because that's what the live updates have to survive."""
-    if not DATABASE_URL:
-        pytest.exit("Set DATABASE_URL to a PostgreSQL database the tests can use.", 2)
-    ports = [free_port(), free_port()]
-    processes = [
-        subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "server.main:app", "--port", str(port), "--log-level", "warning"],
-            cwd=ROOT,
-        )
-        for port in ports
-    ]
-    try:
-        for port in ports:
-            for _ in range(100):
-                try:
-                    httpx.get(f"http://127.0.0.1:{port}/api/queues/NOPE")
-                    break
-                except httpx.TransportError:
-                    time.sleep(0.1)
-            else:
-                pytest.exit("The server didn't start.", 2)
-        yield [f"http://127.0.0.1:{port}" for port in ports]
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            process.wait(10)
+    loose = {"REQUESTS_PER_MINUTE": 100_000, "QUEUES_PER_HOUR": 100_000}
+    with serve(**loose) as one, serve(**loose) as two:
+        yield [one, two]
 
 
 class Queue:

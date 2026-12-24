@@ -1,0 +1,16 @@
+# Runs the app on Render's free plan. The database is separate, because Render deletes free ones after 30 days.
+services:
+  - type: web
+    name: office-hours-queue
+    runtime: docker
+    plan: free
+    region: virginia
+    healthCheckPath: /api/about
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Render asks for it, so it never goes in the repo
+      - key: DELETE_AFTER_HOURS
+        value: 24
+      # Render is behind Cloudflare, which overwrites this header with the visitor's address.
+      - key: ADDRESS_HEADER
+        value: CF-Connecting-IP

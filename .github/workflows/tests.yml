@@ -37,5 +37,9 @@ jobs:
       - run: |
           curl -fsS localhost:8000/ | grep -q 'id="root"'
           curl -fsS localhost:8000/api/queues -H 'Content-Type: application/json' -d '{"name":"CS 111"}' | grep staff_key
+      # The way a host runs it: its own port, and settings from the environment.
+      - run: |
+          docker compose run -d --name hosted -p 10000:10000 -e PORT=10000 -e DELETE_AFTER_HOURS=24 app
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors localhost:10000/api/about | grep '"delete_after_hours":24'
       - if: failure()
-        run: docker compose logs
+        run: docker compose logs; docker logs hosted

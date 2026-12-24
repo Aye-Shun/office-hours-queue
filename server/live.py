@@ -13,6 +13,10 @@ import asyncpg
 
 log = logging.getLogger("uvicorn.error")
 
+# A connection can die without either side being told. Asking now and then finds out, and keeps
+# databases that pause when idle awake for as long as this server runs.
+CHECK_SECONDS = 60
+
 
 class Live:
     def __init__(self, dsn):
@@ -60,10 +64,14 @@ class Live:
                         changed.set()
                 self._listening.set()
                 delay = 0.5
-                await lost.wait()
+                while not lost.is_set():
+                    try:
+                        await asyncio.wait_for(lost.wait(), CHECK_SECONDS)
+                    except TimeoutError:
+                        await connection.execute("SELECT 1", timeout=10)
                 log.warning("Lost the connection that listens for changes")
-            except (OSError, asyncpg.PostgresError, asyncio.TimeoutError) as error:
-                log.warning("Can't listen for changes: %s", error)
+            except (OSError, asyncpg.PostgresError, asyncpg.InterfaceError, asyncio.TimeoutError) as error:
+                log.warning("Can't listen for changes: %r", error)
             finally:
                 if connection and not connection.is_closed():
                     connection.terminate()

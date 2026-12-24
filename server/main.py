@@ -1,7 +1,7 @@
 import asyncio
 import hmac
 import json
-import os
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -13,10 +13,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
-from . import line
+from . import line, settings
+from .limits import Limits
 from .live import Live
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/postgres")
+log = logging.getLogger("uvicorn.error")
 WEB = Path(__file__).parent.parent / "web" / "dist"
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -30,6 +31,8 @@ def text(shortest, longest):
 
 class NewQueue(BaseModel):
     name: text(1, 80)
+    # Adds a few made-up students, for someone trying it alone.
+    sample: bool = False
 
 
 class NewTicket(BaseModel):
@@ -42,25 +45,46 @@ class Next(BaseModel):
     finishing: int | None = None
 
 
-class Settings(BaseModel):
+class QueueChange(BaseModel):
     open: bool
+
+
+async def delete_old_queues(pool):
+    while True:
+        try:
+            deleted = await line.delete_old(pool, settings.DELETE_AFTER_HOURS)
+            if deleted:
+                log.info("Deleted %s old queues", deleted)
+        except (OSError, asyncpg.PostgresError, asyncpg.InterfaceError, asyncio.TimeoutError) as error:
+            log.warning("Couldn't delete old queues: %s", error)
+        await asyncio.sleep(3600)
 
 
 @asynccontextmanager
 async def lifespan(app):
-    async with asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=10) as pool:
+    async with asyncpg.create_pool(settings.DATABASE_URL, min_size=1, max_size=10) as pool:
         async with pool.acquire() as db, db.transaction():
             # Two server processes starting together would trip over each other's CREATEs.
             await db.execute("SELECT pg_advisory_xact_lock(7401)")
             await db.execute(SCHEMA.read_text())
         app.state.pool = pool
-        app.state.live = Live(DATABASE_URL)
+        app.state.live = Live(settings.DATABASE_URL)
         await app.state.live.start()
+        cleaner = asyncio.create_task(delete_old_queues(pool)) if settings.DELETE_AFTER_HOURS else None
         yield
+        if cleaner:
+            cleaner.cancel()
         await app.state.live.stop()
 
 
 app = FastAPI(title="Office Hours Queue", lifespan=lifespan)
+app.add_middleware(
+    Limits,
+    per_minute=settings.REQUESTS_PER_MINUTE,
+    queues_per_hour=settings.QUEUES_PER_HOUR,
+    screens=settings.MOST_SCREENS,
+    address_header=settings.ADDRESS_HEADER,
+)
 
 
 @app.exception_handler(line.Refused)
@@ -90,7 +114,13 @@ Token = Annotated[str, Header(alias="X-Ticket-Token", min_length=20, max_length=
 
 @app.post("/api/queues", status_code=201)
 async def create_queue(body: NewQueue, request: Request):
-    return await line.create_queue(request.app.state.pool, body.name)
+    async with request.app.state.pool.acquire() as db:
+        return await line.create_queue(db, body.name, body.sample)
+
+
+@app.get("/api/about")
+async def about():
+    return {"delete_after_hours": settings.DELETE_AFTER_HOURS}
 
 
 @app.get("/api/queues/{code}")
@@ -134,7 +164,7 @@ async def not_here(ticket_id: int, request: Request, queue=Depends(staff_queue))
 
 
 @app.patch("/api/queues/{code}", status_code=204)
-async def change_queue(body: Settings, request: Request, queue=Depends(staff_queue)):
+async def change_queue(body: QueueChange, request: Request, queue=Depends(staff_queue)):
     await line.set_open(request.app.state.pool, queue["id"], body.open)
 
 

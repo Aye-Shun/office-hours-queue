@@ -104,6 +104,23 @@ def test_a_second_helper_and_the_staff_link(person, queue, servers):
     expect(late.get_by_text("This queue is closed")).to_be_visible()
 
 
+def test_trying_it_alone(person, servers):
+    page = person(servers[0])
+    page.get_by_role("button", name="Try it with sample students").click()
+    expect(page.get_by_role("heading", name="3 waiting")).to_be_visible()
+    with page.context.expect_page() as opened:
+        page.get_by_role("link", name="Open the student page").click()
+    student = opened.value
+    join(student, "Me")
+    expect(student.get_by_role("heading", name="3 people ahead of you")).to_be_visible()
+    expect(page.get_by_role("heading", name="4 waiting")).to_be_visible()
+    page.get_by_role("button", name="Call next student").click()
+    for _ in range(3):
+        page.get_by_role("button", name="Done, call next").click()
+        page.wait_for_timeout(200)
+    expect(student.get_by_role("heading", name="Your turn. Demo TA is ready for you.")).to_be_visible()
+
+
 def test_wrong_links(person, queue, servers):
     expect(person(f"{servers[0]}/#/NOPE").get_by_role("heading", name="No queue called NOPE")).to_be_visible()
     for link in (f"{queue.code}/staff/wrong", f"{queue.code}/staff"):

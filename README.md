@@ -14,7 +14,7 @@ With Docker:
 docker compose up --build
 ```
 
-Then open <http://localhost:8000> and start a queue. To see both sides, open the student link in a private window. There are no accounts: whoever has the staff link can run the queue.
+Then open <http://localhost:8000> and choose "Try it with sample students", or start an empty queue. The staff page links to the student page, so you can see both sides. There are no accounts: whoever has the staff link can run the queue.
 
 ## Two helpers, one student
 
@@ -42,10 +42,22 @@ Every change to a queue makes PostgreSQL send a notification with the queue's nu
 
 Each person is sent only what they may see. Students get their own place and the number waiting, never anyone else's name or question.
 
+## Put it online
+
+[`render.yaml`](render.yaml) sets it up on Render's free plan with a free Neon database:
+
+1. Create a Neon project in AWS US East (N. Virginia) and copy its connection string.
+2. Open [Render's setup page for this repo](https://render.com/deploy?repo=https://github.com/Aye-Shun/office-hours-queue) and paste the string as `DATABASE_URL`.
+
+The free plan sleeps after 15 minutes without visitors and takes about a minute to wake up.
+
+A public server needs some limits. By default one address can start 20 queues an hour and make 600 requests a minute, which leaves room for a class sharing one campus address. Behind a proxy, set `ADDRESS_HEADER` to a header the proxy always overwrites. Otherwise every visitor counts as one address. `DELETE_AFTER_HOURS` deletes queues nobody has used for that long.
+
 ## Where things are
 
 - `server/line.py` has every query. `server/schema.sql` has the tables and the rules the database enforces.
 - `server/live.py` listens for changes, and `server/main.py` has the routes.
+- `server/limits.py` has the limits for a public server, and `server/settings.py` lists the settings.
 - `web/src` has the React app. `useLive.js` keeps the connection open and reconnects.
 
 ## Tests
@@ -65,8 +77,8 @@ Nothing is mocked. The tests press buttons at the same moment, cut the database 
 
 - Helpers are told apart by name, so two helpers called Sam need to pick different names.
 - Someone can join twice from two devices.
-- There's no limit on how many queues or requests one person can make, so put a rate limit in front of it before opening it to the internet.
-- Names and questions stay in the database until a helper deletes the queue.
+- Request limits are counted by each server process on its own, so two processes allow twice as much.
+- Names and questions stay in the database until a helper deletes the queue, unless `DELETE_AFTER_HOURS` is set.
 - The wait estimate only appears after five students have been helped in the last three hours, and it's rough.
 
 [MIT](LICENSE)

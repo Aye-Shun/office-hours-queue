@@ -28,7 +28,7 @@ export default function Staff({ code, staffKey }) {
   if (!view) return <NoQueue status={status} code={code} />;
   if (!helper) return <HelperName name={view.name} onSave={(name) => { save('helper', name); setHelper(name); }} />;
 
-  const act = (method, path, body) => run(() => send(method, `/${code}${path}`, { staffKey, body }));
+  const act = (method, path, body) => run(() => send(method, `/queues/${code}${path}`, { staffKey, body }));
   const waiting = view.tickets.filter((ticket) => ticket.state === 'waiting');
   const mine = view.tickets.find((ticket) => ticket.state === 'helping' && ticket.helper === helper);
   const others = view.tickets.filter((ticket) => ticket.state === 'helping' && ticket !== mine);
@@ -136,6 +136,7 @@ function Settings({ code, staffKey, open, busy, act }) {
 
   return (
     <section className="settings">
+      <p><a href={`#/${code}`} target="_blank" rel="noreferrer">Open the student page in a new tab</a> to see their side.</p>
       <div className="row">
         <button className="second" onClick={() => copy('Student link', `${start}#/${code}`)}>Copy student link</button>
         <button className="second" onClick={() => copy('Staff link', `${start}#/${code}/staff/${staffKey}`)}>Copy staff link</button>

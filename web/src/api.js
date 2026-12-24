@@ -5,7 +5,7 @@ export async function send(method, path, { body, staffKey, token } = {}) {
   if (token) headers['X-Ticket-Token'] = token;
   let reply;
   try {
-    reply = await fetch(`/api/queues${path}`, { method, headers, body: body && JSON.stringify(body) });
+    reply = await fetch(`/api${path}`, { method, headers, body: body && JSON.stringify(body) });
   } catch {
     throw new Error("Couldn't reach the server. Check your connection and try again.");
   }

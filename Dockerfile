@@ -13,4 +13,5 @@ COPY server server
 COPY --from=web /web/dist web/dist
 USER nobody
 EXPOSE 8000
-CMD ["uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Hosts choose the port with PORT. exec lets the server hear when it should stop.
+CMD ["sh", "-c", "exec uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-8000} --ws-max-size 4096"]

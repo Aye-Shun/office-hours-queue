@@ -8,6 +8,10 @@ import asyncpg
 # No 0/O, 1/I/L or U, so a code can be read out loud or copied off a whiteboard.
 CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 
+LONGEST_LINE = 300
+
+SAMPLE_STUDENTS = (("Ana", "Segfault in problem 3"), ("Tomás", "Deleting from a linked list"), ("Lena", "Project 2 setup"))
+
 
 class Refused(Exception):
     """The request makes sense, but not right now. Becomes a 409."""
@@ -18,7 +22,7 @@ def digest(secret):
     return hashlib.sha256(secret.encode()).digest()
 
 
-async def create_queue(db, name):
+async def create_queue(db, name, sample=False):
     staff_key = secrets.token_urlsafe(16)
     while True:
         code = "".join(secrets.choice(CODE_LETTERS) for _ in range(6))
@@ -28,6 +32,8 @@ async def create_queue(db, name):
             code, name, digest(staff_key),
         )
         if created:
+            for student, topic in SAMPLE_STUDENTS if sample else ():
+                await join(db, created, secrets.token_urlsafe(16), student, topic)
             return {"code": code, "staff_key": staff_key}
 
 
@@ -49,6 +55,11 @@ async def join(db, queue_id, token, student, topic):
             return
         if not is_open:
             raise Refused("This queue is closed.")
+        waiting = await db.fetchval(
+            "SELECT count(*) FROM tickets WHERE queue_id = $1 AND state = 'waiting'", queue_id
+        )
+        if waiting >= LONGEST_LINE:
+            raise Refused("This queue is full.")
         await db.execute(
             """INSERT INTO tickets (queue_id, token_hash, student, topic) VALUES ($1, $2, $3, $4)
                ON CONFLICT (queue_id, token_hash) WHERE state IN ('waiting', 'helping') DO NOTHING""",
@@ -126,6 +137,19 @@ async def set_open(db, queue_id, is_open):
 
 async def delete_queue(db, queue_id):
     await db.execute("DELETE FROM queues WHERE id = $1", queue_id)
+
+
+async def delete_old(db, hours):
+    """Delete queues nobody has joined, called or finished in for `hours`. Returns how many."""
+    return await db.fetchval(
+        """WITH gone AS (
+               DELETE FROM queues WHERE created_at < now() - $1 * interval '1 hour' AND NOT EXISTS (
+                   SELECT FROM tickets WHERE queue_id = queues.id
+                   AND greatest(joined_at, called_at, finished_at) > now() - $1 * interval '1 hour'
+               ) RETURNING id
+           ) SELECT count(*) FROM gone""",
+        hours,
+    )
 
 
 async def view(db, queue_id, token=None, staff=False):

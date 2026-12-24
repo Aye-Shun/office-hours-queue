@@ -57,7 +57,7 @@ function Screen({ code, onNews }) {
         </h1>
         {me.minutes && <p>About {me.minutes} min, going by how long people have taken today.</p>}
         <p className="quiet">Keep this tab open. Its title changes when it’s your turn.</p>
-        <button className="second" disabled={busy} onClick={() => run(() => send('DELETE', `/${code}/tickets/mine`, { token }))}>
+        <button className="second" disabled={busy} onClick={() => run(() => send('DELETE', `/queues/${code}/tickets/mine`, { token }))}>
           Leave the line
         </button>
         <ErrorText>{error}</ErrorText>
@@ -73,7 +73,7 @@ function Screen({ code, onNews }) {
       {me?.state === 'done' && <p>You’ve been helped. You can join again if something else comes up.</p>}
       {me?.state === 'left' && <p>You left the line.</p>}
       {view.open
-        ? <JoinForm busy={busy} onJoin={(body) => run(() => send('POST', `/${code}/tickets`, { token, body }))} />
+        ? <JoinForm busy={busy} onJoin={(body) => run(() => send('POST', `/queues/${code}/tickets`, { token, body }))} />
         : <p className="notice">This queue is closed, so nobody new can join.</p>}
       <ErrorText>{error}</ErrorText>
       <Connection status={status} />
