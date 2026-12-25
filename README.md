@@ -2,9 +2,9 @@
 
 A line for office hours. Students join with a code and watch their place change as it happens. Helpers press one button to finish with a student and call the next.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screens-dark.png"><img src="docs/screens-light.png" alt="Three screens. A helper's page shows the student they are with, buttons to finish or call the next one, and four people waiting. A student's phone shows a large 2 and says one person is ahead. Another phone is solid green and says: Your turn. Dee is ready for you."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.gif"><img src="docs/demo-light.gif" alt="A recording of three windows. The helper presses Done, call next, and at once the first student's phone turns green and says: Your turn. Dee is ready for you. The other student's phone goes from 2 to 1, and the next press turns that one green."></picture>
 
-React, FastAPI and PostgreSQL, with live updates over WebSockets. The names in the picture are made up, and it hasn't been used in a real class yet.
+React, FastAPI and PostgreSQL, with live updates over WebSockets. That's a recording of the real app with made-up names, and it hasn't been used in a real class yet.
 
 ## Run it
 
